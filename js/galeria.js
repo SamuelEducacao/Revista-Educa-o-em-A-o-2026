@@ -1,101 +1,45 @@
-async function loadGaleria() {
-  const grid = document.querySelector('#galeria-grid');
-  const filtros = document.querySelector('#galeria-filtros');
-  const lightbox = document.querySelector('#gallery-lightbox');
-  const close = document.querySelector('#gallery-close');
-  const image = document.querySelector('#gallery-image');
-  const title = document.querySelector('#gallery-title');
-  const description = document.querySelector('#gallery-description');
-
-  if (!grid || !filtros || !lightbox || !close || !image || !title || !description) return;
-
-  let fotos = [];
-
-  try {
-    const response = await fetch('data/galeria.json');
-    const data = await response.json();
-    fotos = Array.isArray(data) ? data : [];
-  } catch {
-    fotos = [];
-  }
-
-  let filtroAtual = 'Todos';
-
-  const renderEstadoVazio = () => {
-    filtros.innerHTML = '';
-    grid.innerHTML = `
-      <div class="gallery-empty" role="status" aria-live="polite">
-        <span class="gallery-empty-icon" aria-hidden="true">📷</span>
-        <p>Em breve os registros fotográficos das ações pedagógicas da rede municipal serão publicados aqui.</p>
-      </div>
-    `;
+(() => {
+  const dialog = document.querySelector('#gallery-dialog');
+  const dataElement = document.querySelector('#gallery-data');
+  if (!dialog || !dataElement) return;
+  const data = JSON.parse(dataElement.textContent);
+  const buttons = [...document.querySelectorAll('[data-gallery-index]')];
+  let current = 0;
+  let opener;
+  const visibleIndexes = () => buttons.filter((button) => !button.closest('[data-article]').hidden).map((button) => Number(button.dataset.galleryIndex));
+  const show = (index) => {
+    const item = data[index];
+    current = index;
+    document.querySelector('#gallery-image').src = item.image;
+    document.querySelector('#gallery-image').alt = `Banner do trabalho ${item.title}`;
+    document.querySelector('#gallery-title').textContent = item.title;
+    document.querySelector('#gallery-author').textContent = item.author;
+    document.querySelector('#gallery-read').href = item.href;
+    const indexes = visibleIndexes();
+    const position = indexes.indexOf(index);
+    document.querySelector('#gallery-position').textContent = `${position + 1} de ${indexes.length} banners`;
+    document.querySelector('#gallery-previous').disabled = position <= 0;
+    document.querySelector('#gallery-next').disabled = position >= indexes.length - 1;
   };
-
-  const opcoes = ['Todos', ...new Set(fotos.map((item) => item.ano)), ...new Set(fotos.map((item) => item.evento))];
-
-  const openLightbox = (item) => {
-    image.src = item.imagem;
-    image.alt = item.alt;
-    title.textContent = `${item.evento} • ${item.ano}`;
-    description.textContent = item.descricao;
-    lightbox.classList.add('open');
+  const move = (direction) => {
+    const indexes = visibleIndexes();
+    const next = indexes[indexes.indexOf(current) + direction];
+    if (next !== undefined) show(next);
   };
-
-  const renderFiltros = () => {
-    if (!fotos.length) {
-      filtros.innerHTML = '';
-      return;
-    }
-
-    filtros.innerHTML = opcoes
-      .map((opcao) => `<button type="button" class="filter-btn ${filtroAtual === opcao ? 'active' : ''}" data-filter="${opcao}">${opcao}</button>`)
-      .join('');
-
-    filtros.querySelectorAll('button').forEach((button) => {
-      button.addEventListener('click', () => {
-        filtroAtual = button.dataset.filter;
-        renderFiltros();
-        renderGaleria();
-      });
-    });
-  };
-
-  const renderGaleria = () => {
-    if (!fotos.length) {
-      renderEstadoVazio();
-      return;
-    }
-
-    const itens = fotos.filter((item) => filtroAtual === 'Todos' || item.ano === filtroAtual || item.evento === filtroAtual);
-
-    if (!itens.length) {
-      grid.innerHTML = '';
-      return;
-    }
-
-    grid.innerHTML = itens
-      .map((item, index) => `
-      <article class="card gallery-item">
-        <button type="button" data-index="${index}">
-          <img src="${item.imagem}" alt="${item.alt}" loading="lazy" />
-          <h2>${item.evento}</h2>
-          <p>${item.ano}</p>
-        </button>
-      </article>`)
-      .join('');
-
-    grid.querySelectorAll('button').forEach((button) => {
-      button.addEventListener('click', () => openLightbox(itens[Number(button.dataset.index)]));
-    });
-  };
-
-  close.addEventListener('click', () => lightbox.classList.remove('open'));
-  lightbox.addEventListener('click', (event) => {
-    if (event.target === lightbox) lightbox.classList.remove('open');
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    opener = button;
+    show(Number(button.dataset.galleryIndex));
+    dialog.showModal();
+    document.body.classList.add('dialog-open');
+    document.querySelector('#gallery-close').focus();
+  }));
+  document.querySelector('#gallery-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener('close', () => { document.body.classList.remove('dialog-open'); opener?.focus(); });
+  document.querySelector('#gallery-previous').addEventListener('click', () => move(-1));
+  document.querySelector('#gallery-next').addEventListener('click', () => move(1));
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowLeft') { event.preventDefault(); move(-1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); move(1); }
   });
-
-  renderFiltros();
-  renderGaleria();
-}
-
-loadGaleria();
+})();
