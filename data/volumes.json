@@ -38,7 +38,16 @@
     "ano": "2025",
     "volume": "Volume 6",
     "tipo": "site",
-    "descricao": "Edição digital oficial com navegação completa por temas.",
-    "link": "https://samueleducacao.github.io/revista-educacao-em-acao-2025/"
+    "descricao": "Edição digital e revista completa em PDF, com editorial, oito relatos, Educação em Movimento e registros fotográficos.",
+    "link": "https://samueleducacao.github.io/revista-educacao-em-acao-2025/",
+    "pdf": "https://samueleducacao.github.io/revista-educacao-em-acao-2025/pdfs/Revista_Educacao_em_Acao_2025.pdf"
+  },
+  {
+    "ano": "2026",
+    "volume": "Edição 2026",
+    "tipo": "site",
+    "descricao": "Revista completa com editorial e 26 trabalhos da rede municipal, organizados por tema.",
+    "link": "https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/index.html",
+    "pdf": "downloads/Revista_Educacao_em_Acao_2026.pdf"
   }
 ]

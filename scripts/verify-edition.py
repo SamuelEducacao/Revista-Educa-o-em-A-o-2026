@@ -8,6 +8,17 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 items = json.loads((ROOT / 'data/materias-2026.json').read_text())
 errors = []
+reports=json.loads((ROOT/'data/reportagens-2026.json').read_text())
+assert len({x['slug'] for x in reports})==len(reports), 'Duplicate news address'
+for report in reports:
+    assert re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',report['slug']), 'Invalid news address'
+    assert all(report.get(k) for k in ['titulo','autor','resumo','blocos']), 'Incomplete news entry'
+    assert (ROOT/'materias'/f"{report['slug']}.html").is_file(), 'Missing published news page'
+    for block in report['blocos']:
+        assert block['tipo'] in ['titulo','paragrafo','imagem'], 'Unsupported news block'
+        if block['tipo']=='imagem':assert (ROOT/block['src']).is_file() and block.get('alt'), 'Missing news image or description'
+assert (ROOT/'downloads/Revista_Educacao_em_Acao_2026.pdf').read_bytes().startswith(b'%PDF-'), 'Missing complete PDF'
+
 assert len({x['slug'] for x in items}) == len(items), 'Duplicate article address'
 assert len({re.search(r'/d/([^/]+)', x['pdf']).group(1) for x in items}) == len(items), 'Duplicate source PDF'
 
