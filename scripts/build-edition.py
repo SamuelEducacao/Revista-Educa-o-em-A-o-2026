@@ -9,6 +9,8 @@ import unicodedata
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = json.loads((ROOT / 'data/materias-2026.json').read_text())
 VOLUMES = json.loads((ROOT / 'data/volumes-anteriores.json').read_text())
+REPORTS = json.loads((ROOT / 'data/reportagens-2026.json').read_text())
+PDF_2026 = 'downloads/Revista_Educacao_em_Acao_2026.pdf'
 THEMES = ['Brincar e pertencer', 'Investigar e descobrir', 'Arte, música e leitura', 'Alimentação e cuidado', 'Documentação e formação']
 OFFICIAL = 'https://www.guaxupe.mg.gov.br/secretaria/6/secretaria-de-educacao'
 BASE = 'https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/'
@@ -32,7 +34,7 @@ def drive_id(item):
     return re.search(r'/d/([^/]+)', item['pdf']).group(1)
 
 def header(active, prefix=''):
-    links = [('Início','index.html'), ('Editorial','editorial.html'), ('Edição 2026','edicao-2026.html'), ('Acervo','volumes-anteriores.html'), ('Galeria','galeria.html'), ('Secretaria','secretaria.html'), ('Contato','contato.html')]
+    links = [('Início','index.html'), ('Editorial','editorial.html'), ('Edição 2026','edicao-2026.html'), ('Matérias','materias.html'), ('Acervo','volumes-anteriores.html'), ('Galeria','galeria.html'), ('Secretaria','secretaria.html'), ('Contato','contato.html')]
     nav = ''.join(f'<a href="{prefix}{file}"'+(' class="active" aria-current="page"' if file == active else '')+f'>{name}</a>' for name,file in links)
     return f'''<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 <header class="site-header"><div class="container nav-wrap">
@@ -67,18 +69,18 @@ def page(file, title, description, main, active=None, prefix='', extra_script=''
   <meta property="og:type" content="{'article' if prefix else 'website'}">
   <meta property="og:url" content="{BASE}{file}">
   <meta property="og:image" content="{BASE}logo%20edu.png">
-  <link rel="stylesheet" href="{prefix}css/reset.css?v=20261201">
-  <link rel="stylesheet" href="{prefix}css/layout.css?v=20261201">
-  <link rel="stylesheet" href="{prefix}css/components.css?v=20261201">
-  <link rel="stylesheet" href="{prefix}css/revista.css?v=20261201">
+  <link rel="stylesheet" href="{prefix}css/reset.css?v=20261201-pdf">
+  <link rel="stylesheet" href="{prefix}css/layout.css?v=20261201-pdf">
+  <link rel="stylesheet" href="{prefix}css/components.css?v=20261201-pdf">
+  <link rel="stylesheet" href="{prefix}css/revista.css?v=20261201-pdf">
 {extra_head}
 </head>
 <body>
 {header(active or file, prefix)}
 {main}
 {footer(prefix)}
-<script src="{prefix}js/menu.js?v=20261201" defer></script>
-<script src="{prefix}js/ui.js?v=20261201" defer></script>
+<script src="{prefix}js/menu.js?v=20261201-pdf" defer></script>
+<script src="{prefix}js/ui.js?v=20261201-pdf" defer></script>
 {extra_script}
 </body>
 </html>
@@ -119,17 +121,18 @@ home = f'''<main id="conteudo">
   <h1>Educação em Ação <span>2026</span></h1>
   <p class="hero-description">Histórias que nascem na escola.<br>Práticas que inspiram toda a rede.</p>
   <p class="hero-support">Uma edição para conhecer, compartilhar e valorizar os saberes construídos por nossos profissionais e estudantes.</p>
-  <div class="hero-actions"><a class="btn" href="edicao-2026.html">Ler a edição 2026</a><a class="btn btn-secondary" href="editorial.html">Ler o editorial</a></div>
+  <div class="hero-actions"><a class="btn" href="edicao-2026.html">Ler a edição 2026</a><a class="btn btn-secondary" href="editorial.html">Ler o editorial</a><a class="btn btn-secondary" href="{PDF_2026}" download>Baixar revista em PDF</a></div>
 </div><aside class="issue-showcase" aria-label="Trabalhos da edição 2026"><div class="showcase-posters">{mosaic}</div><div class="issue-note"><span class="edition-mark">2026</span><div><strong>26 experiências da nossa rede</strong><p>Infâncias, descobertas e novas formas de ensinar.</p></div></div></aside></div></section>
 <section class="container section-block"><div class="section-heading"><div><p class="eyebrow">Percursos desta edição</p><h2>Muitas formas de aprender</h2></div><p>Escolha um tema e encontre práticas para conhecer mais de perto.</p></div><div class="theme-grid">{theme_links}</div></section>
 <section class="editorial-band"><div class="container editorial-band-grid"><div><p class="eyebrow">Palavra da Secretaria</p><h2>Uma rede que aprende com a própria prática.</h2></div><div><p>O editorial abre esta edição com um convite à escuta, à memória e à valorização do trabalho que acontece todos os dias nas escolas.</p><p class="byline">Aline Monteiro Melo Ribeiro<br><span>Secretária Municipal de Educação</span></p><a class="btn btn-secondary" href="editorial.html">Ler o editorial completo</a></div></div></section>
 <section class="container section-block"><div class="section-heading"><div><p class="eyebrow">Encontros com a prática</p><h2>Conheça os trabalhos</h2></div><a class="text-link" href="edicao-2026.html">Ver os 26 trabalhos</a></div><div class="card-grid home-articles">{''.join(card(x) for x in [first,science,reading])}</div></section>
+<section class="container section-block newsroom-invitation" aria-labelledby="novas-materias"><div><p class="eyebrow">Educação em Movimento</p><h2 id="novas-materias">Mais histórias da nossa rede</h2><p>Um espaço para acrescentar novas reportagens, projetos e registros à edição de 2026.</p></div><a class="btn btn-secondary" href="materias.html">Acessar as matérias</a></section>
 <section class="container quick-links"><a class="quick-card" href="volumes-anteriores.html"><span class="eyebrow">Nossa memória</span><h2>Volumes anteriores</h2><p>Revisite as edições de 2022 a 2025.</p><span class="text-link">Conhecer o acervo</span></a><a class="quick-card" href="galeria.html"><span class="eyebrow">Acervo visual</span><h2>Galeria de trabalhos</h2><p>Veja os 26 banners que compõem a edição.</p><span class="text-link">Explorar a galeria</span></a><a class="quick-card" href="secretaria.html"><span class="eyebrow">Quem faz acontecer</span><h2>Secretaria de Educação</h2><p>Conheça a atuação da Secretaria na rede municipal.</p><span class="text-link">Saiba mais</span></a></section>
 </main>'''
 page('index.html','Início','26 experiências pedagógicas da rede municipal de Guaxupé: conheça os trabalhos da Educação em Ação 2026.',home)
 
 catalog = f'''<main id="conteudo" class="container page-content">
-{heading('Educação em Ação • 2026', 'Experiências que fazem a educação acontecer', '26 trabalhos da rede municipal, reunidos por tema. Conheça cada experiência e leia o material original.')}
+{heading('Educação em Ação • 2026', 'Experiências que fazem a educação acontecer', '26 trabalhos da rede municipal, reunidos por tema. Conheça cada experiência e leia o material original.')}<div class="edition-download"><a class="btn" href="{PDF_2026}" download>Baixar revista completa em PDF</a><a class="text-link" href="materias.html">Educação em Movimento</a></div>
 {filters()}<section id="materias-grid" class="card-grid" aria-label="Trabalhos da edição 2026">{''.join(card(x) for x in ITEMS)}</section>
 <div id="no-results" class="empty-state" hidden><h2>Nenhum trabalho encontrado</h2><p>Tente outro nome, escola ou tema. Você também pode limpar os filtros para ver a edição completa.</p><button type="button" class="btn" data-reset-filters>Ver todos os trabalhos</button></div>
 </main>'''
@@ -158,7 +161,7 @@ for i,item in enumerate(ITEMS):
 gallery_data = [{'title':x['titulo'],'author':x['autor'],'image':x['banner'],'href':article_href(x)} for x in ITEMS]
 main = f'''<main id="conteudo" class="container page-content">{heading('Acervo visual • 2026','Galeria de trabalhos','Os banners originais das 26 experiências desta edição. Amplie para observar os registros ou abra o trabalho para ler seu PDF.')}{filters(True)}<section id="galeria-grid" class="gallery-grid" aria-label="Banners da edição 2026">{''.join(gallery_items)}</section><div id="no-results" class="empty-state" hidden><h2>Nenhum banner encontrado</h2><p>Tente outra busca ou limpe os filtros.</p><button type="button" class="btn" data-reset-filters>Ver todos os banners</button></div>
 <dialog id="gallery-dialog" aria-labelledby="gallery-title"><div class="gallery-dialog-top"><p id="gallery-position"></p><button id="gallery-close" class="btn btn-secondary" type="button">Fechar</button></div><div class="gallery-dialog-image"><img id="gallery-image" alt=""></div><div class="gallery-dialog-caption"><h2 id="gallery-title"></h2><p id="gallery-author"></p><a id="gallery-read" class="text-link">Ler este trabalho</a></div><div class="gallery-dialog-controls"><button id="gallery-previous" type="button" class="btn btn-secondary">Anterior</button><button id="gallery-next" type="button" class="btn btn-secondary">Próximo</button></div></dialog><script id="gallery-data" type="application/json">{safejson(gallery_data)}</script></main>'''
-page('galeria.html','Galeria','Conheça e amplie os banners originais das 26 experiências da edição 2026.',main,extra_script='<script src="js/galeria.js?v=20261201" defer></script>')
+page('galeria.html','Galeria','Conheça e amplie os banners originais das 26 experiências da edição 2026.',main,extra_script='<script src="js/galeria.js?v=20261201-pdf" defer></script>')
 (ROOT/'data/galeria.json').write_text(json.dumps(gallery_data, ensure_ascii=False, indent=2)+'\n')
 (ROOT/'data/volumes.json').write_text(json.dumps(VOLUMES, ensure_ascii=False, indent=2)+'\n')
 
@@ -168,9 +171,29 @@ page('editorial.html','Editorial','Editorial de Aline Monteiro Melo Ribeiro para
 
 volume_cards = []
 for item in reversed(VOLUMES):
-    volume_cards.append(f'''<article class="volume-card"><div class="volume-cover"><span>EDUCAÇÃO<br>EM AÇÃO</span><strong>{item['ano']}</strong><span>{esc(item['volume'])}</span></div><div class="volume-body"><p class="eyebrow">{'Edição digital' if item['tipo']=='site' else 'Publicação em PDF'}</p><h2>{esc(item['volume'])} • {item['ano']}</h2><p>{esc(item['descricao'])}</p><a class="btn btn-secondary" href="{esc(item['link'])}" target="_blank" rel="noopener">{'Abrir edição 2025' if item['tipo']=='site' else 'Abrir PDF'}</a></div></article>''')
-main = f'''<main id="conteudo" class="container page-content">{heading('Memória da rede','Volumes anteriores','Um acervo de práticas, registros e aprendizagens. Reencontre as publicações de 2022 a 2025 e continue essa história na edição atual.')}<div class="archive-current"><div><span class="eyebrow">Você está na edição 2026</span><h2>O próximo capítulo já está aqui.</h2></div><a class="btn" href="edicao-2026.html">Ler a edição 2026</a></div><section class="volumes-grid" aria-label="Acervo de 2022 a 2025">{''.join(volume_cards)}</section></main>'''
-page('volumes-anteriores.html','Acervo','Acesse os volumes anteriores da revista Educação em Ação, de 2022 a 2025.',main)
+    pdf = item.get('pdf') or (item['link'] if item['tipo']=='pdf' else None)
+    actions = ''
+    if item['tipo']=='site':
+        actions += f'<a class="btn btn-secondary" href="{esc(item["link"])}" target="_blank" rel="noopener">Abrir edição digital</a>'
+    if pdf:
+        actions += f'<a class="btn" href="{esc(pdf)}" download>Baixar PDF completo</a>'
+    volume_cards.append(f'<article class="volume-card"><div class="volume-cover"><span>EDUCAÇÃO<br>EM AÇÃO</span><strong>{item["ano"]}</strong><span>{esc(item["volume"])}</span></div><div class="volume-body"><p class="eyebrow">{"Site e PDF" if item.get("pdf") else "Publicação em PDF"}</p><h2>{esc(item["volume"])} • {item["ano"]}</h2><p>{esc(item["descricao"])}</p><div class="volume-actions">{actions}</div></div></article>')
+main = f'''<main id="conteudo" class="container page-content">{heading('Memória da rede','Acervo de edições','Uma história de práticas, registros e aprendizagens. Encontre as revistas de 2022 a 2026 e as versões completas em PDF.')}<div class="archive-current"><div><span class="eyebrow">Edição 2026</span><h2>Uma revista inteira para levar com você.</h2></div><a class="btn" href="{PDF_2026}" download>Baixar a edição 2026</a></div><section class="volumes-grid" aria-label="Acervo de 2022 a 2026">{''.join(volume_cards)}</section></main>'''
+page('volumes-anteriores.html','Acervo','Acesse as edições de 2022 a 2026 e baixe as revistas completas em PDF.',main)
+
+report_cards=[]
+for report in REPORTS:
+    blocks=[]
+    for block in report['blocos']:
+        if block['tipo']=='titulo': blocks.append(f'<h2>{esc(block["texto"])}</h2>')
+        elif block['tipo']=='imagem': blocks.append(f'<figure><img src="../{esc(block["src"])}" alt="{esc(block.get("alt",""))}" loading="lazy"><figcaption>{esc(block.get("legenda",""))}</figcaption></figure>')
+        else: blocks.append(f'<p>{esc(block["texto"])}</p>')
+    report_main=f'<main id="conteudo" class="container page-content report-page"><a class="text-link" href="../materias.html">Educação em Movimento</a><header class="article-header"><p class="eyebrow">Matérias • Edição 2026</p><h1>{esc(report["titulo"])}</h1><p class="article-authors">{esc(report["autor"])}</p><p class="lead">{esc(report["resumo"])}</p></header><article class="prose report-content">{"".join(blocks)}</article></main>'
+    page(f'materias/{report["slug"]}.html',report['titulo'],report['resumo'],report_main,active='materias.html',prefix='../')
+    report_cards.append(f'<article class="quick-card"><p class="eyebrow">Educação em Movimento</p><h2>{esc(report["titulo"])}</h2><p>{esc(report["resumo"])}</p><a class="text-link" href="materias/{report["slug"]}.html">Ler a matéria</a></article>')
+report_content='<section class="card-grid" aria-label="Matérias de 2026">'+''.join(report_cards)+'</section>' if REPORTS else '<section class="news-empty"><span class="news-symbol" aria-hidden="true">✦</span><h2>Novas histórias têm lugar aqui</h2><p>As próximas reportagens, projetos e registros da rede serão reunidos neste espaço, complementando os trabalhos já publicados na edição de 2026.</p><a class="btn btn-secondary" href="edicao-2026.html">Conhecer os 26 trabalhos</a></section>'
+main=f'<main id="conteudo" class="container page-content">{heading("Um espaço para continuar • 2026","Educação em Movimento","Reportagens, projetos e registros que ampliam as histórias da nossa rede municipal.")}{report_content}<aside class="pdf-callout"><div><h2>A revista completa, em um só arquivo</h2><p>Editorial, trabalhos e registros na versão em PDF desta edição.</p></div><a class="btn" href="{PDF_2026}" download>Baixar a revista 2026</a></aside></main>'
+page('materias.html','Educação em Movimento','Espaço para novas reportagens, projetos e registros da edição 2026.',main)
 
 institutional = (ROOT/'content/secretaria.html').read_text()
 main = f'''<main id="conteudo" class="container page-content">{heading('Prefeitura de Guaxupé','Secretaria Municipal de Educação','Uma rede que acolhe, ensina e compartilha saberes.')}<div class="institutional-layout"><article class="prose institutional-content">{institutional}</article><aside class="institutional-aside"><img class="aside-logo" src="logo edu.png" alt="Secretaria de Educação e Prefeitura de Guaxupé" width="340" height="90"><h2>Educação em Ação</h2><p>A revista reúne experiências dos profissionais da rede municipal e dá visibilidade aos percursos de aprendizagem construídos nas escolas.</p><a class="btn" href="edicao-2026.html">Conhecer os trabalhos</a><a class="text-link" href="{OFFICIAL}" target="_blank" rel="noopener">Secretaria no portal da Prefeitura</a><a class="text-link" href="contato.html">Canais de atendimento</a></aside></div></main>'''
@@ -180,7 +203,7 @@ main = f'''<main id="conteudo" class="container page-content">{heading('Vamos co
 page('contato.html','Contato e créditos','Entre em contato com a Secretaria Municipal de Educação de Guaxupé e conheça os créditos da revista.',main)
 
 (ROOT/'assets/favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b4f9f"/><path d="M13 17h15l4 4 4-4h15v30H36l-4 4-4-4H13z" fill="white"/><path d="M32 24v21" stroke="#2f8c57" stroke-width="3"/></svg>\n')
-(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'<url><loc>{BASE}{p.relative_to(ROOT).as_posix()}</loc></url>\n' for p in sorted(ROOT.glob('*.html')) if p.name != '404.html')+''.join(f'<url><loc>{BASE}{article_href(x)}</loc></url>\n' for x in ITEMS)+'</urlset>\n')
+(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'<url><loc>{BASE}{p.relative_to(ROOT).as_posix()}</loc></url>\n' for p in sorted(ROOT.glob('*.html')) if p.name != '404.html')+''.join(f'<url><loc>{BASE}{article_href(x)}</loc></url>\n' for x in ITEMS)+''.join(f'<url><loc>{BASE}materias/{x["slug"]}.html</loc></url>\n' for x in REPORTS)+'</urlset>\n')
 page('404.html','Página não encontrada','Encontre a edição 2026 e os trabalhos da revista Educação em Ação.',f'<main id="conteudo" class="container page-content empty-state"><p class="eyebrow">Educação em Ação • 2026</p><h1>Vamos encontrar seu caminho</h1><p>Este endereço não corresponde a uma página da revista.</p><div class="hero-actions"><a class="btn" href="{BASE}index.html">Ir para o início</a><a class="btn btn-secondary" href="{BASE}edicao-2026.html">Ver todos os trabalhos</a></div></main>',prefix=BASE)
 page('materias/educacao-em-movimento.html','Edição 2026','Acesse os trabalhos da edição 2026.', '<main id="conteudo" class="container page-content"><h1>Edição 2026</h1><p>Acesse o sumário para encontrar os trabalhos da revista.</p><a class="btn" href="../edicao-2026.html">Ver os trabalhos</a></main>',active='edicao-2026.html',prefix='../',extra_head='<meta http-equiv="refresh" content="0; url=../edicao-2026.html">')
 print(f'Generated home, catalog, gallery, institutional pages and {len(ITEMS)} article pages.')
