@@ -1,31 +1,35 @@
 # Educação em Ação 2026
 
-Revista digital estática da Secretaria Municipal de Educação de Guaxupé, publicada pelo GitHub Pages.
+Revista digital da Secretaria Municipal de Educação de Guaxupé, publicada pelo GitHub Pages.
 
-- Site: https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/
-- Repositório: https://github.com/SamuelEducacao/Revista-Educa-o-em-A-o-2026
-- Catálogo de artigos: `data/materias-2026.json`
-- Páginas de leitura: `artigos/`
-- Carregamento dos artigos e navegação: `js/ui.js`
-- Acervo anterior: `data/volumes-anteriores.json`
-- Galeria: `data/galeria.json`
+- Página inicial: https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/index.html
+- Sumário: https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/edicao-2026.html
+- Galeria: https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/galeria.html
 
-## Continuar a edição
+## Estrutura da edição
 
-Leia [a conferência das fontes e as pendências](CONFERENCIA-FONTES-2026.md) antes de modificar títulos, autores ou links. Os PDFs ficam no Google Drive e são associados individualmente pelo ID do arquivo; não é preciso mover os originais ou criar uma pasta para cada artigo para que a leitura funcione.
+O catálogo contém 26 trabalhos com autoria, escola, segmento, tema, resumo e PDF de origem conferidos. As páginas são HTML completo: a leitura dos títulos, resumos e links não depende de JavaScript. Busca, filtros, tema escuro e ampliação da galeria são recursos adicionais.
 
-Cada registro do catálogo contém título, autoria, escola, segmento, resumo e os links do PDF. Confira título e autoria dentro do PDF: a ordem dos arquivos na pasta e o nome do banner não bastam para identificar o trabalho. Uma alteração de título também exige conferir o nome da página HTML, pois `js/ui.js` constrói o endereço a partir do título.
+| Fonte | Uso |
+| --- | --- |
+| `data/materias-2026.json` | Fonte única dos trabalhos. Cada registro tem um `slug` estável. |
+| `content/editorial.html` | Texto original do editorial, preservado integralmente. |
+| `content/secretaria.html` | Conteúdo institucional já existente no projeto. |
+| `data/volumes-anteriores.json` | Acervo oficial de 2022 a 2025. |
+| `assets/banners/` | Prévia da primeira página de cada PDF original. |
+| `scripts/build-edition.py` | Gera as páginas e os índices a partir das fontes. |
+| `scripts/verify-edition.py` | Confere identidade dos PDFs, páginas, imagens e links locais. |
 
-O código atual carrega arquivos JSON deste repositório. Não há integração configurada com planilha de inscrições, Google Forms ou Apps Script.
+## Atualizar a revista
 
-## Conferir localmente
+1. Edite o catálogo ou os conteúdos. Preserve o `slug` de trabalhos já publicados para manter seus endereços.
+2. Para um novo trabalho, confira título, autoria e escola dentro do PDF. O nome do arquivo não basta.
+3. Gere sua prévia com `python scripts/fetch-banner-previews.py --cache /caminho/temporario`. É necessário Poppler (`pdftoppm`); os PDFs devem estar disponíveis ao leitor.
+4. Execute `python scripts/build-edition.py` e `python scripts/verify-edition.py`.
+5. Publique também os HTML gerados e os recursos alterados. Editar somente o JSON não atualiza os HTML estáticos.
 
-Na raiz do repositório, execute:
+O site não tem instalação de pacotes nem etapa de build no GitHub Pages. Os scripts de preparação usam Python padrão; o navegador usa HTML, CSS e JavaScript locais.
 
-```sh
-python -m http.server 8080
-```
+## Fontes e histórico
 
-Abra `http://localhost:8080/edicao-2026.html` e confira os artigos, a abertura em tela cheia e o download dos PDFs. Os arquivos do Drive precisam estar acessíveis ao leitor; o acesso autenticado de um editor não comprova o acesso público.
-
-A edição 2025 tem repositório próprio e aparece apenas como link no acervo.
+Veja [a conferência das fontes](CONFERENCIA-FONTES-2026.md). Os PDFs continuam no Drive original, sem mudança de pastas ou permissões. Não há formulário nem integração de inscrições configurada; o contato utiliza os canais oficiais da Secretaria. A edição 2025 continua em seu repositório próprio, acessível pelo acervo.
