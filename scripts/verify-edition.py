@@ -20,7 +20,9 @@ for report in reports:
 assert (ROOT/'downloads/Revista_Educacao_em_Acao_2026.pdf').read_bytes().startswith(b'%PDF-'), 'Missing complete PDF'
 
 assert len({x['slug'] for x in items}) == len(items), 'Duplicate article address'
-assert len({re.search(r'/d/([^/]+)', x['pdf']).group(1) for x in items}) == len(items), 'Duplicate source PDF'
+assert len({x['pdf'] for x in items}) == len(items), 'Duplicate protected PDF'
+assert all(x.get('versao')=='publica-protegida' and x['pdf']==f'downloads/trabalhos/{x["slug"]}.pdf' for x in items), 'Missing protected copy mapping'
+assert all((ROOT/x['pdf']).read_bytes().startswith(b'%PDF-') for x in items), 'Missing protected PDF'
 
 class Scan(HTMLParser):
     def __init__(self):
@@ -32,7 +34,7 @@ class Scan(HTMLParser):
         if a.get('id'):
             if a['id'] in self.ids: self.duplicate_ids.append(a['id'])
             self.ids.add(a['id'])
-        for key in ['href','src']:
+        for key in ['href','src','data-pdf-src']:
             if a.get(key): self.links.append(a[key])
         if tag == 'img' and 'alt' not in a:
             errors.append('Image without alternative text')
@@ -54,7 +56,7 @@ for path, scan in scans.items():
 for item in items:
     page = ROOT / 'artigos' / (item['slug']+'.html')
     image = ROOT / item['banner']
-    if not page.is_file() or item['pdf'] not in page.read_text(): errors.append(f'Article/source mismatch: {item["titulo"]}')
+    if not page.is_file() or ('../'+item['pdf']) not in page.read_text(): errors.append(f'Article/source mismatch: {item["titulo"]}')
     if not image.is_file() or not image.read_bytes().startswith(b'\xff\xd8'): errors.append(f'Missing JPEG: {item["titulo"]}')
     if item['slug'] not in (ROOT/'edicao-2026.html').read_text(): errors.append(f'Unlisted article: {item["titulo"]}')
     if item['slug'] not in (ROOT/'galeria.html').read_text(): errors.append(f'Unlisted gallery source: {item["titulo"]}')

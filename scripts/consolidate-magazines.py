@@ -5,6 +5,7 @@ printing or screenshot text is used. Original article text and photographs are
 preserved, with a separate layout for the printable editions.
 """
 import argparse
+import hashlib
 from collections import defaultdict
 from html import escape
 from io import BytesIO
@@ -87,13 +88,26 @@ def join_spans(spans):
         text+=span['text'];previous=span
     return text
 
-def read_2026(cache, work):
+def read_2026(manifest_path, work):
     catalog=json.loads((ROOT/'data/materias-2026.json').read_text())
     results=[]
+    approved=json.loads(manifest_path.read_text())
+    if isinstance(approved,dict):approved=approved['items']
+    sources={x['slug']:x for x in approved}
+    assert len(sources)==26 and set(sources)=={x['slug'] for x in catalog}, 'Incomplete protected source manifest'
     heading_names={'introducao':'Introdução','objetivos':'Objetivos','objetivo':'Objetivos','desenvolvimento':'Desenvolvimento','consideracoes':'Considerações finais','consideracoesfinais':'Considerações finais','referencias':'Referências'}
     for entry in catalog:
-        sid=re.search(r'/d/([^/]+)',entry['pdf']).group(1)
-        doc=fitz.open(cache/(sid+'.pdf'));page=doc[0]
+        source=sources[entry['slug']]
+        assert entry.get('versao')=='publica-protegida'
+        source_path=Path(source['sourceTextPdf'])
+        if not source_path.is_absolute():source_path=manifest_path.parent/source_path
+        # Text input must be the sanitized private derivative, not original source or stale cache.
+        text_hash=source.get('sourceTextSha256') or source.get('sourceTextPdfSha256')
+        if not text_hash:raise ValueError('Missing protected text hash: '+entry['slug'])
+        assert hashlib.sha256(source_path.read_bytes()).hexdigest()==text_hash
+        public_path=ROOT/entry['pdf']
+        assert hashlib.sha256(public_path.read_bytes()).hexdigest()==source['sha256']
+        doc=fitz.open(source_path);assert len(doc)==1;page=doc[0]
         fragments=[]
         for block in page.get_text('dict',flags=fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES)['blocks']:
             if block['type']!=0:continue
@@ -120,30 +134,39 @@ def read_2026(cache, work):
                 captions.append(text);continue
             if key in seen or key in ['guaxupe','2026'] or len(key)<3:continue
             seen.add(key);sections[state].append(text)
-        blocks=[]
+        protected_url='https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/'+entry['pdf']
+        blocks=[{'type':'reference','text':'Baixar o banner público protegido', 'html':'<link href="'+escape(protected_url,quote=True)+'" color="#0b4f9f">Baixar o banner público protegido em PDF</link>'}]
         for name in ['Introdução','Objetivos','Desenvolvimento','Considerações finais','Referências']:
             if not sections[name]:continue
             blocks.append({'type':'heading','text':name})
             blocks.extend({'type':'reference' if name=='Referências' else 'paragraph','text':t} for t in sections[name])
-        # Extract only body photographs / diagrams, preserving original pixels.
+        # Only explicitly reviewed safe object crops can be rendered; never extract a raw source image.
+        # Omitted photographs remain marked in the protected poster, not repeated as placeholder pages.
         photos=[]
-        for b in page.get_text('dict')['blocks']:
-            if b['type']!=1:continue
-            x0,y0,x1,y1=b['bbox']
-            if y0<cutoff or y1>page.rect.height*.96 or x1-x0<page.rect.width*.1 or y1-y0<page.rect.height*.035:continue
-            if b['width']/max(b['height'],1)>5:continue
-            photos.append({'bbox':list(b['bbox']),'raw':b['image']})
-        photos.sort(key=lambda x:(round(x['bbox'][1]/80),x['bbox'][0]))
-        if photos:
+        safe_objs=source.get('safeObjects',[])
+        for i,obj in enumerate(safe_objs):
+            box=fitz.Rect(obj['bbox'])
+            if not box.get_area() or box.intersect(page.rect).get_area()<.999*box.get_area():raise ValueError('Invalid reviewed object bounds')
+            # Match physical rectangle and digest from the vetted, sanitized source.
+            matches=[x for x in page.get_image_info(hashes=True,xrefs=True)
+                     if fitz.Rect(x['bbox']).intersect(box).get_area()>=.98*box.get_area()
+                     and abs(fitz.Rect(x['bbox']).get_area()-box.get_area())<=.02*box.get_area()
+                     and x['digest'].hex()==obj['digest']]
+            if len(matches)!=1:raise ValueError('Unverified reviewed object: '+entry['slug'])
+            path=work/'images-2026'/f'{entry["slug"]}-{i+1:02}.jpg';path.parent.mkdir(parents=True,exist_ok=True)
+            scale=min(2,1200/max(box.width,box.height))
+            px=page.get_pixmap(matrix=fitz.Matrix(scale,scale),clip=box.intersect(page.rect),alpha=False)
+            PILImage.frombytes('RGB',(px.width,px.height),px.samples).save(path,'JPEG',quality=86,optimize=True)
+            photos.append({'type':'photo','path':str(path),'caption':'Registro visual não identificador do trabalho.'})
+        if photos or source.get('removedImages') or captions:
             blocks.append({'type':'heading','text':'Registros da experiência'})
-            for i,photo in enumerate(photos):
-                path=work/'images-2026'/f'{entry["slug"]}-{i+1:02}.jpg'
-                cache_image(photo['raw'],path)
-                blocks.append({'type':'photo','path':str(path),'caption':f'Registro {i+1} do trabalho. Acervo dos autores.'})
+            blocks.extend(photos)
+            if source.get('removedImages'):
+                blocks.append({'type':'paragraph','text':'Nota editorial: registros visuais foram protegidos nesta versão pública. Consulte também o banner protegido no portal.'})
             if captions:
-                blocks.append({'type':'heading','text':'Legendas do material original'})
+                blocks.append({'type':'heading','text':'Legendas do material de origem'})
                 blocks.extend({'type':'reference','text':t} for t in captions)
-        article=dict(entry,blocks=blocks,byline=[entry['autor'],entry['escola'],entry['segmento']],section='Relatos de experiência',source=entry['pdf'],source_pdf=str(cache/(sid+'.pdf')))
+        article=dict(entry,blocks=blocks,byline=[entry['autor'],entry['escola'],entry['segmento']],section='Relatos de experiência',source=entry['pdf'],source_pdf=str(source_path))
         article['section_counts']={k:sum(len(t.split()) for t in v) for k,v in sections.items()}
         article['photos']=len(photos)
         results.append(article)
@@ -276,6 +299,36 @@ def article_pdf(entry,year,target,one_column=False):
     doc.build(story)
     return target
 
+def editorial_pdf_2026(entry,target):
+    """One-page editorial with the authorized portrait, original text unchanged."""
+    c=canvas.Canvas(str(target),pagesize=A4,pageCompression=1)
+    running_page(c,None,2026,entry['titulo'])
+    sty=styles(2026)
+    eyebrow=ParagraphStyle('editorial-label',fontName='SansB',fontSize=8.5,leading=12,textColor=secondary(2026))
+    title=ParagraphStyle('editorial-title',parent=sty['title'],fontSize=24,leading=29)
+    top=draw_paragraph(c,'Editorial',MARGIN,H-51,310,eyebrow)-10
+    top=draw_paragraph(c,safe(entry['titulo']),MARGIN,top,335,title)-9
+    for line in entry['byline']:
+        top=draw_paragraph(c,safe(line),MARGIN,top,335,sty['byline'])-6
+    photo=ROOT/'assets/img/aline-monteiro-editorial.jpg'
+    with PILImage.open(photo) as im:iw,ih=im.size
+    dw=160;dh=dw*ih/iw;photo_top=H-50
+    c.drawImage(str(photo),W-MARGIN-dw,photo_top-dh,width=dw,height=dh,mask='auto')
+    c.setFont('Sans',7);c.setFillColor(MUTED)
+    c.drawString(W-MARGIN-dw,photo_top-dh-10,'Aline Monteiro Melo Ribeiro')
+    top=min(top,photo_top-dh-28,H-215)
+    for block in entry['blocks']:
+        top=draw_paragraph(c,block.get('html') or safe(block['text']),MARGIN,top,W-2*MARGIN,sty['body'])-7.5
+    note=safe((ROOT/'content/nota-protecao-dados.txt').read_text().strip())
+    note=note.replace('Lei nº 13.709/2018 – LGPD','<link href="https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" color="#0b4f9f">Lei nº 13.709/2018 – LGPD</link>').replace('Lei nº 8.069/1990 – ECA','<link href="https://www.planalto.gov.br/ccivil_03/leis/l8069compilado.htm" color="#0b4f9f">Lei nº 8.069/1990 – ECA</link>')
+    ns=ParagraphStyle('privacy-note',fontName='Sans',fontSize=8.0,leading=11,textColor=MUTED,alignment=TA_LEFT)
+    top-=8
+    c.setStrokeColor(secondary(2026));c.setLineWidth(1);c.line(MARGIN,top,W-MARGIN,top)
+    top=draw_paragraph(c,note,MARGIN,top-7,W-2*MARGIN,ns)
+    assert top>45, 'Editorial would overflow the single page'
+    c.showPage();c.save()
+    return target
+
 def gallery_pdf(entry,year,target):
     c=canvas.Canvas(str(target),pagesize=A4,pageCompression=1)
     photos=entry['photos_data'];rows=2;gap=18;cellw=(W-2*MARGIN-gap)/2;cellh=320
@@ -303,12 +356,37 @@ def cover_pdf(year,target,photo,logo):
     c.drawString(43,H-56,'REVISTA DA REDE MUNICIPAL DE GUAXUPÉ')
     c.setFont('SerifB',58);c.drawString(40,H-144,'EDUCAÇÃO')
     c.setFont('SerifI',54);c.drawString(43,H-205,'em Ação')
-    c.setFont('SansB',18);c.drawString(46,H-243,'Volume 6 • 2025' if year==2025 else 'Edição 2026')
-    # A real photograph from the edition, contained rather than distorted.
-    with PILImage.open(photo) as im:iw,ih=im.size
-    area=(43,260,W-96,285);scale=min(area[2]/iw,area[3]/ih)
-    c.setFillColor(colors.white);c.roundRect(area[0]-6,area[1]-6,area[2]+12,area[3]+12,8,fill=1,stroke=0)
-    c.drawImage(photo,area[0]+(area[2]-iw*scale)/2,area[1]+(area[3]-ih*scale)/2,iw*scale,ih*scale,mask='auto')
+    c.setFont('SansB',18);c.drawString(46,H-243,'Volume 6 • 2025' if year==2025 else 'Volume 7 • 2026')
+    if year==2026:
+        x,y,bw,bh=43,260,W-96,285
+        c.setFillColor(colors.white);c.roundRect(x-6,y-6,bw+12,bh+12,8,fill=1,stroke=0)
+        c.setFillColor(colors.HexColor('#e5f1ed'));c.roundRect(x+12,y+12,bw-24,bh-24,10,fill=1,stroke=0)
+        # Original geometric composition: open book, growing leaf, and discovery marks.
+        c.setFillColor(colors.HexColor('#bedecf'));c.circle(x+bw*.76,y+bh*.70,64,fill=1,stroke=0)
+        c.setFillColor(colors.HexColor('#c5def2'));c.circle(x+bw*.25,y+bh*.37,60,fill=1,stroke=0)
+        cx=x+bw/2;by=y+48
+        c.setStrokeColor(accent(year));c.setLineWidth(7);c.setLineCap(1)
+        c.line(cx,by+12,cx,by+156)
+        for side in [-1,1]:
+            path=c.beginPath();path.moveTo(cx,by+12);path.curveTo(cx+side*50,by+56,cx+side*100,by+6,cx+side*136,by+26)
+            path.lineTo(cx+side*136,by+148);path.curveTo(cx+side*88,by+130,cx+side*48,by+185,cx,by+156)
+            path.close();c.setFillColor(colors.white);c.drawPath(path,fill=1,stroke=1)
+            for i in range(3):
+                yy=by+48+i*29;c.setStrokeColor(colors.HexColor('#87b0d6'));c.setLineWidth(2.5)
+                c.line(cx+side*25,yy+14,cx+side*105,yy+4)
+        c.setStrokeColor(secondary(year));c.setLineWidth(5);c.line(cx,by+160,cx,by+213)
+        for side in [-1,1]:
+            path=c.beginPath();path.moveTo(cx,by+182);path.curveTo(cx+side*12,by+221,cx+side*62,by+228,cx+side*74,by+219)
+            path.curveTo(cx+side*67,by+196,cx+side*25,by+180,cx,by+182);path.close()
+            c.setFillColor(secondary(year));c.drawPath(path,fill=1,stroke=0)
+        c.setFillColor(colors.HexColor('#e1ad48'))
+        for dx,dy,r in [(-184,185,10),(180,62,7),(-174,80,5),(160,210,8)]:c.circle(cx+dx,by+dy,r,fill=1,stroke=0)
+    else:
+        # A real photograph from the edition, contained rather than distorted.
+        with PILImage.open(photo) as im:iw,ih=im.size
+        area=(43,260,W-96,285);scale=min(area[2]/iw,area[3]/ih)
+        c.setFillColor(colors.white);c.roundRect(area[0]-6,area[1]-6,area[2]+12,area[3]+12,8,fill=1,stroke=0)
+        c.drawImage(photo,area[0]+(area[2]-iw*scale)/2,area[1]+(area[3]-ih*scale)/2,iw*scale,ih*scale,mask='auto')
     c.setFillColor(INK);c.setFont('SansB',13)
     c.drawString(45,218,'Encontros, experiências e saberes da nossa rede')
     c.setFont('Sans',10.5)
@@ -323,7 +401,7 @@ def credits_pdf(year,target,source_commit):
     c=canvas.Canvas(str(target),pagesize=A4,pageCompression=1);running_page(c,None,year,'Expediente')
     top=H-72;sty=styles(year)
     top=draw_paragraph(c,'Expediente',MARGIN,top,W-2*MARGIN,sty['title'])-20
-    entries=[('Realização','Prefeitura de Guaxupé<br/>Secretaria Municipal de Educação'),('Editorial','Aline Monteiro Melo Ribeiro<br/>Secretária Municipal de Educação de Guaxupé'),('Textos, imagens e relatos','Profissionais e equipes identificados em cada trabalho. A autoria e a organização do conteúdo da edição digital foram preservadas.'),('Edição em PDF','Consolidação integral dos conteúdos publicados na edição digital de '+str(year)+'. Diagramação em páginas A4, com sumário navegável e fotografias dos materiais de origem.'),('Versão consolidada','1º de dezembro de 2026. '+('Volume 6, originalmente publicado como edição digital de dezembro de 2025.' if year==2025 else 'Esta versão reúne os 26 trabalhos disponíveis na data de consolidação. Novas matérias poderão compor as próximas atualizações.')),('Como compartilhar','Ao reproduzir textos, imagens ou experiências, mantenha os créditos de autoria e da unidade escolar. Os conteúdos dos trabalhos são de responsabilidade de seus autores.')]
+    entries=[('Realização','Prefeitura de Guaxupé<br/>Secretaria Municipal de Educação'),('Editorial','Aline Monteiro Melo Ribeiro<br/>Secretária Municipal de Educação de Guaxupé'),('Textos, imagens e relatos','Profissionais e equipes identificados em cada trabalho. A autoria e a organização do conteúdo da edição digital foram preservadas.'),('Edição em PDF','Consolidação dos conteúdos publicados na edição digital de '+str(year)+'. Diagramação em páginas A4 e sumário navegável. Versão pública com proteção dos dados das crianças quando aplicável.'),('Versão consolidada','1º de dezembro de 2026. '+('Volume 6, originalmente publicado como edição digital de dezembro de 2025.' if year==2025 else 'Esta versão reúne os 26 trabalhos, com autoria mantida e proteção dos elementos identificadores de crianças. Novas matérias poderão compor as próximas atualizações.')),('Como compartilhar','Ao reproduzir textos, imagens ou experiências, mantenha os créditos de autoria e da unidade escolar. Os conteúdos dos trabalhos são de responsabilidade de seus autores.')]
     for label,text in entries:
         top=draw_paragraph(c,safe(label.upper()),MARGIN,top,W-2*MARGIN,sty['heading'])
         top=draw_paragraph(c,text,MARGIN,top,W-2*MARGIN,sty['body'])-14
@@ -378,9 +456,9 @@ def back_pdf(year,target):
     top=draw_paragraph(c,'Uma história que continua',MARGIN,top,W-2*MARGIN,sty['title'])-18
     top=draw_paragraph(c,'A revista Educação em Ação preserva práticas, encontros e aprendizagens da rede municipal. Consulte também as outras edições e acompanhe os novos conteúdos nos portais digitais.',MARGIN,top,W-2*MARGIN,sty['body'])-25
     volumes=json.loads((ROOT/'data/volumes-anteriores.json').read_text())
-    links=[(x['ano']+' • '+x['volume'],x['link']) for x in volumes if x['ano']!='2025']+[
+    links=[(x['ano']+' • '+x['volume'],x['link']) for x in volumes if x['ano'] not in ('2025','2026')]+[
       ('2025 • Volume 6 • PDF completo','https://samueleducacao.github.io/revista-educacao-em-acao-2025/pdfs/Revista_Educacao_em_Acao_2025.pdf'),
-      ('2026 • Edição 2026 • PDF completo','https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/downloads/Revista_Educacao_em_Acao_2026.pdf')]
+      ('2026 • Volume 7 • PDF completo','https://samueleducacao.github.io/Revista-Educa-o-em-A-o-2026/downloads/Revista_Educacao_em_Acao_2026.pdf')]
     for label,url in links:
         top=draw_paragraph(c,'<link href="'+escape(url,quote=True)+'" color="#0b4f9f">'+safe(label)+'</link>',MARGIN,top,W-2*MARGIN,sty['heading'])-15
     top-=20
@@ -431,7 +509,7 @@ def assemble(year,parts,cover,credits,target,work):
     for i,page in enumerate(doc):
         if not i:continue
         page.insert_textbox(fitz.Rect(W-85,H-29,W-43,H-10),str(i+1).zfill(2),fontsize=8,fontname='hebo',align=2,color=(.15,.25,.35))
-    doc.set_metadata({'title':f'Educação em Ação {year} - revista completa','author':'Secretaria Municipal de Educação de Guaxupé','subject':'Edição integral em PDF','creator':'Consolidação editorial da edição digital','keywords':f'Guaxupé, educação, revista, {year}'})
+    doc.set_metadata({'title':f'Educação em Ação — Volume {6 if year==2025 else 7} • {year} — revista completa','author':'Secretaria Municipal de Educação de Guaxupé','subject':'Edição integral em PDF','creator':'Consolidação editorial da edição digital','keywords':f'Guaxupé, educação, revista, Volume {6 if year==2025 else 7}, {year}'})
     target.parent.mkdir(parents=True,exist_ok=True)
     doc.rewrite_images(dpi_threshold=205,dpi_target=160,quality=82)
     doc.save(target,garbage=4,deflate=True,clean=True)
@@ -441,18 +519,23 @@ def assemble(year,parts,cover,credits,target,work):
     return {'year':year,'pages':len(doc),'bytes':target.stat().st_size,'file':str(target),'parts':[dict(title=p['title'],start=starts[i]+1,pages=len(fitz.open(p['file'])),type=p.get('type','article')) for i,p in enumerate(parts)],'toc_pages':actual,'toc_links':len(links)}
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--source-2025',type=Path,required=True);parser.add_argument('--pdf-cache',type=Path,required=True);parser.add_argument('--work',type=Path,required=True)
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--edition',choices=['2025','2026','both'],default='2026')
+    parser.add_argument('--source-2025',type=Path)
+    parser.add_argument('--protected-text-manifest',type=Path,help='Private manifest of reviewed, sanitized text derivatives.')
+    parser.add_argument('--work',type=Path,required=True)
     args=parser.parse_args();work=args.work;work.mkdir(parents=True,exist_ok=True)
-    cache26=work/'content-2026.json';cache25=work/'content-2025.json'
-    if cache26.exists():entries26=json.loads(cache26.read_text())
-    else:
-        entries26=read_2026(args.pdf_cache,work);cache26.write_text(json.dumps(entries26,ensure_ascii=False,indent=2))
-    if cache25.exists():entries25=json.loads(cache25.read_text())
-    else:
+    editions=[]
+    if args.edition in ('2025','both'):
+        if not args.source_2025:parser.error('--source-2025 is required for 2025')
         entries25=[read_html_article(args.source_2025,'editorial.html','Editorial')]+[read_html_article(args.source_2025,f'artigos/artigo-{i:02}.html','Relatos de experiência') for i in range(1,9)]+[read_html_article(args.source_2025,p,'Educação em Movimento') for p in ['materias/semana-da-crianca.html','materias/formacao-em-rede-professores-em-movimento.html']]
-        cache25.write_text(json.dumps(entries25,ensure_ascii=False,indent=2))
+        editions.append((2025,entries25))
+    if args.edition in ('2026','both'):
+        if not args.protected_text_manifest:parser.error('--protected-text-manifest is required for 2026')
+        entries26=read_2026(args.protected_text_manifest,work)
+        editions.append((2026,entries26))
     results=[];source_counts=[]
-    for year,entries in [(2025,entries25),(2026,entries26)]:
+    for year,entries in editions:
         parts=[]
         def add(title,file,level=1,byline='',type='article'):
             parts.append({'title':title,'file':str(file),'level':level,'byline':byline,'type':type})
@@ -473,7 +556,7 @@ def main():
         else:
             fragment=html.fromstring((ROOT/'content/editorial.html').read_text())
             editorial={'titulo':'Educação que cuida, conecta e transforma','byline':['Aline Monteiro Melo Ribeiro','Secretária Municipal de Educação de Guaxupé'],'section':'Editorial','blocks':[{'type':'paragraph','text':plain(x.text_content()),'html':inline_html(x)} for x in fragment.xpath('self::p|.//p')]}
-            add('Editorial',article_pdf(editorial,year,work/'editorial-2026.pdf',True))
+            add('Editorial',editorial_pdf_2026(editorial,work/'editorial-2026.pdf'))
             fragment_file=work/'institutional-source.html';fragment_file.write_text('<html><body><h1>Secretaria Municipal de Educação</h1>'+(ROOT/'content/secretaria.html').read_text()+'</body></html>')
             institution=read_html_article(work,fragment_file.name,'Institucional');add(institution['titulo'],article_pdf(institution,year,work/'institution-2026.pdf'))
             themes=['Brincar e pertencer','Investigar e descobrir','Arte, música e leitura','Alimentação e cuidado','Documentação e formação']
@@ -493,15 +576,18 @@ def main():
                         else:blocks.append({'type':'heading' if block['tipo']=='titulo' else 'paragraph','text':block['texto']})
                     entry={'titulo':report['titulo'],'byline':[report['autor']],'section':'Educação em Movimento','blocks':[{'type':'paragraph','text':report['resumo']}]+blocks}
                     add(report['titulo'],article_pdf(entry,year,work/f"report-2026-{report['slug']}.pdf"),2,report['autor'])
-            cover_photo=next(x for x in entries if x['slug']=='pequenos-cozinheiros-grandes-descobertas')['blocks']
-            cover_photo=next(b['path'] for b in cover_photo if b['type']=='photo')
+            cover_photo=None
         add('Acervo e continuidade',back_pdf(year,work/f'back-{year}.pdf'),type='archive')
         logo=ROOT/'logo edu.png'
         cover=cover_pdf(year,work/f'cover-{year}.pdf',cover_photo,logo)
+        if year==2026:
+            with fitz.open(cover) as cover_doc:
+                px=cover_doc[0].get_pixmap(matrix=fitz.Matrix(2,2),alpha=False)
+                PILImage.frombytes('RGB',(px.width,px.height),px.samples).save(ROOT/'assets/img/capa-volume-7-2026.jpg',quality=90,optimize=True,progressive=True)
         credits=credits_pdf(year,work/f'credits-{year}.pdf',source_sha(args.source_2025 if year==2025 else ROOT))
         target=(args.source_2025/'pdfs/Revista_Educacao_em_Acao_2025.pdf') if year==2025 else ROOT/'downloads/Revista_Educacao_em_Acao_2026.pdf'
         result=assemble(year,parts,cover,credits,target,work);results.append(result);print('BUILT',json.dumps(result,ensure_ascii=False),flush=True)
-    manifest={'consolidated_on':'2026-12-01','sources':{'2025':source_sha(args.source_2025),'2026':source_sha(ROOT)},'editions':results,'coverage':source_counts,'notes':['2025: oito artigos do índice e duas matérias de Educação em Movimento; 50 páginas de apresentações integrais.','Textos e fotografias extraídos dos materiais publicados. Não incluídos rascunhos sem vínculo na navegação pública.','2026: 26 trabalhos organizados nos cinco temas do portal; futuras reportagens poderão ser acrescentadas à edição digital e ao PDF regenerado.']}
+    manifest={'consolidated_on':'2026-12-01','sources':{str(year):source_sha(args.source_2025 if year==2025 else ROOT) for year,_ in editions},'editions':results,'coverage':source_counts,'notes':['2025: oito artigos do índice e duas matérias de Educação em Movimento; 50 páginas de apresentações integrais.','Textos e fotografias extraídos dos materiais publicados. Não incluídos rascunhos sem vínculo na navegação pública.','2026: 26 trabalhos organizados nos cinco temas do portal; futuras reportagens poderão ser acrescentadas à edição digital e ao PDF regenerado.']}
     (work/'magazine-manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
 
 if __name__=='__main__':main()

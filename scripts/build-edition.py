@@ -30,15 +30,18 @@ def theme_class(item):
 def article_href(item, prefix=''):
     return f'{prefix}artigos/{item["slug"]}.html'
 
-def drive_id(item):
-    return re.search(r'/d/([^/]+)', item['pdf']).group(1)
+def public_pdf(item):
+    expected = f'downloads/trabalhos/{item["slug"]}.pdf'
+    if item.get('versao') != 'publica-protegida' or item['pdf'] != expected:
+        raise ValueError('Trabalho sem cópia pública protegida: '+item['slug'])
+    return expected
 
 def header(active, prefix=''):
-    links = [('Início','index.html'), ('Editorial','editorial.html'), ('Edição 2026','edicao-2026.html'), ('Matérias','materias.html'), ('Acervo','volumes-anteriores.html'), ('Galeria','galeria.html'), ('Secretaria','secretaria.html'), ('Contato','contato.html')]
+    links = [('Capa','index.html'), ('Editorial','editorial.html'), ('Índice','edicao-2026.html'), ('Matérias','materias.html'), ('Acervo','volumes-anteriores.html'), ('Galeria','galeria.html'), ('Secretaria','secretaria.html'), ('Contato','contato.html')]
     nav = ''.join(f'<a href="{prefix}{file}"'+(' class="active" aria-current="page"' if file == active else '')+f'>{name}</a>' for name,file in links)
     return f'''<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 <header class="site-header"><div class="container nav-wrap">
-  <a class="brand" href="{prefix}index.html"><span>Educação em Ação</span><span class="brand-year">2026</span></a>
+  <a class="brand" href="{prefix}index.html"><span>Educação em Ação</span><span class="brand-year">Vol. 7 · 2026</span></a>
   <button id="menu-toggle" class="menu-toggle" aria-expanded="false" aria-controls="menu" type="button">Menu</button>
   <nav id="menu" class="site-nav" aria-label="Menu principal">{nav}</nav>
   <button id="theme-toggle" class="theme-toggle" aria-label="Ativar tema escuro" aria-pressed="false" type="button"><span aria-hidden="true">◐</span></button>
@@ -46,7 +49,7 @@ def header(active, prefix=''):
 
 def footer(prefix=''):
     return f'''<footer class="site-footer"><div class="container footer-grid">
-  <div><a class="footer-brand" href="{prefix}index.html">Educação em Ação <span>2026</span></a><p>Práticas, encontros e aprendizagens da rede municipal.</p></div>
+  <div><a class="footer-brand" href="{prefix}index.html">Educação em Ação <span>Vol. 7 · 2026</span></a><p>Práticas, encontros e aprendizagens da rede municipal.</p></div>
   <div><p class="footer-label">Uma publicação da</p><p>Secretaria Municipal de Educação de Guaxupé</p><a href="{OFFICIAL}" target="_blank" rel="noopener">Portal da Secretaria</a></div>
   <div><a href="{prefix}contato.html">Contato e créditos</a><a href="{prefix}edicao-2026.html">Ler a edição</a><p class="footer-copy">© 2026 • Guaxupé, Minas Gerais</p></div>
 </div></footer>'''
@@ -59,28 +62,28 @@ def page(file, title, description, main, active=None, prefix='', extra_script=''
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{esc(title)} | Educação em Ação 2026</title>
+  <title>{esc(title)} | Educação em Ação • Volume 7 • 2026</title>
   <meta name="description" content="{esc(description)}">
   <meta name="theme-color" content="#0b4f9f">
   <link rel="icon" href="{prefix}assets/favicon.svg" type="image/svg+xml">
   <link rel="canonical" href="{BASE}{file}">
-  <meta property="og:title" content="{esc(title)} | Educação em Ação 2026">
+  <meta property="og:title" content="{esc(title)} | Educação em Ação • Volume 7 • 2026">
   <meta property="og:description" content="{esc(description)}">
   <meta property="og:type" content="{'article' if prefix else 'website'}">
   <meta property="og:url" content="{BASE}{file}">
-  <meta property="og:image" content="{BASE}logo%20edu.png">
-  <link rel="stylesheet" href="{prefix}css/reset.css?v=20261201-pdf">
-  <link rel="stylesheet" href="{prefix}css/layout.css?v=20261201-pdf">
-  <link rel="stylesheet" href="{prefix}css/components.css?v=20261201-pdf">
-  <link rel="stylesheet" href="{prefix}css/revista.css?v=20261201-pdf">
+  <meta property="og:image" content="{BASE}{'assets/img/capa-volume-7-2026.jpg' if file == 'index.html' else 'assets/img/aline-monteiro-editorial.jpg' if file == 'editorial.html' else next((x['banner'] for x in ITEMS if file == article_href(x)), 'logo%20edu.png')}">
+  <link rel="stylesheet" href="{prefix}css/reset.css?v=20261230-v7">
+  <link rel="stylesheet" href="{prefix}css/layout.css?v=20261230-v7">
+  <link rel="stylesheet" href="{prefix}css/components.css?v=20261230-v7">
+  <link rel="stylesheet" href="{prefix}css/revista.css?v=20261230-v7">
 {extra_head}
 </head>
 <body>
 {header(active or file, prefix)}
 {main}
 {footer(prefix)}
-<script src="{prefix}js/menu.js?v=20261201-pdf" defer></script>
-<script src="{prefix}js/ui.js?v=20261201-pdf" defer></script>
+<script src="{prefix}js/menu.js?v=20261230-v7" defer></script>
+<script src="{prefix}js/ui.js?v=20261230-v7" defer></script>
 {extra_script}
 </body>
 </html>
@@ -107,50 +110,49 @@ def filters(gallery=False):
 <div class="results-row"><p id="results-count" role="status" aria-live="polite">26 trabalhos</p><button type="button" id="clear-filters" class="text-button" hidden>Limpar filtros</button></div>
 </section>'''
 
-# Home: preserve the original institutional logo, blue/green palette and entry points.
-first = next(x for x in ITEMS if x['slug'] == 'pequenos-cozinheiros-grandes-descobertas')
-science = next(x for x in ITEMS if x['slug'] == 'a-jornada-do-arco-iris')
-reading = next(x for x in ITEMS if x['slug'] == 'familias-que-contam-historias-que-encantam')
-mosaic = ''.join(f'<a class="showcase-poster poster-{i}" href="{article_href(x)}" aria-label="Ler {esc(x["titulo"])}"><img src="{x["banner"]}" alt="" width="780" height="1100" {"loading=lazy" if i else ""}></a>' for i,x in enumerate([science,first,reading]))
-theme_counts = Counter(x['categoria'] for x in ITEMS)
-theme_links = ''.join(f'<a class="theme-link theme-{i}" href="edicao-2026.html?tema={esc(t)}"><span class="theme-symbol" aria-hidden="true">{["✦","◎","♫","❋","▤"][i]}</span><span><strong>{t}</strong><small>{theme_counts[t]} trabalhos</small></span></a>' for i,t in enumerate(THEMES))
-home = f'''<main id="conteudo">
-<section class="hero"><div class="container hero-grid"><div class="home-intro">
-  <div class="institutional-logo"><img src="logo edu.png" alt="Secretaria de Educação e Prefeitura de Guaxupé" width="340" height="90"></div>
-  <p class="eyebrow">Revista da rede municipal • Guaxupé / MG</p>
-  <h1>Educação em Ação <span>2026</span></h1>
-  <p class="hero-description">Histórias que nascem na escola.<br>Práticas que inspiram toda a rede.</p>
-  <p class="hero-support">Uma edição para conhecer, compartilhar e valorizar os saberes construídos por nossos profissionais e estudantes.</p>
-  <div class="hero-actions"><a class="btn" href="edicao-2026.html">Ler a edição 2026</a><a class="btn btn-secondary" href="editorial.html">Ler o editorial</a><a class="btn btn-secondary" href="{PDF_2026}" download>Baixar revista em PDF</a></div>
-</div><aside class="issue-showcase" aria-label="Trabalhos da edição 2026"><div class="showcase-posters">{mosaic}</div><div class="issue-note"><span class="edition-mark">2026</span><div><strong>26 experiências da nossa rede</strong><p>Infâncias, descobertas e novas formas de ensinar.</p></div></div></aside></div></section>
-<section class="container section-block"><div class="section-heading"><div><p class="eyebrow">Percursos desta edição</p><h2>Muitas formas de aprender</h2></div><p>Escolha um tema e encontre práticas para conhecer mais de perto.</p></div><div class="theme-grid">{theme_links}</div></section>
-<section class="editorial-band"><div class="container editorial-band-grid"><div><p class="eyebrow">Palavra da Secretaria</p><h2>Uma rede que aprende com a própria prática.</h2></div><div><p>O editorial abre esta edição com um convite à escuta, à memória e à valorização do trabalho que acontece todos os dias nas escolas.</p><p class="byline">Aline Monteiro Melo Ribeiro<br><span>Secretária Municipal de Educação</span></p><a class="btn btn-secondary" href="editorial.html">Ler o editorial completo</a></div></div></section>
-<section class="container section-block"><div class="section-heading"><div><p class="eyebrow">Encontros com a prática</p><h2>Conheça os trabalhos</h2></div><a class="text-link" href="edicao-2026.html">Ver os 26 trabalhos</a></div><div class="card-grid home-articles">{''.join(card(x) for x in [first,science,reading])}</div></section>
-<section class="container section-block newsroom-invitation" aria-labelledby="novas-materias"><div><p class="eyebrow">Educação em Movimento</p><h2 id="novas-materias">Mais histórias da nossa rede</h2><p>Um espaço para acrescentar novas reportagens, projetos e registros à edição de 2026.</p></div><a class="btn btn-secondary" href="materias.html">Acessar as matérias</a></section>
-<section class="container quick-links"><a class="quick-card" href="volumes-anteriores.html"><span class="eyebrow">Nossa memória</span><h2>Volumes anteriores</h2><p>Revisite as edições de 2022 a 2025.</p><span class="text-link">Conhecer o acervo</span></a><a class="quick-card" href="galeria.html"><span class="eyebrow">Acervo visual</span><h2>Galeria de trabalhos</h2><p>Veja os 26 banners que compõem a edição.</p><span class="text-link">Explorar a galeria</span></a><a class="quick-card" href="secretaria.html"><span class="eyebrow">Quem faz acontecer</span><h2>Secretaria de Educação</h2><p>Conheça a atuação da Secretaria na rede municipal.</p><span class="text-link">Saiba mais</span></a></section>
+# A magazine cover is the home; the index remains a separate, stable URL.
+home = f'''<main id="conteudo" class="magazine-cover-page">
+<section class="container cover-layout" aria-label="Capa da revista Educação em Ação">
+  <div class="cover-copy">
+    <p class="eyebrow">Revista da rede municipal de Guaxupé / MG</p>
+    <h1>Educação <em>em Ação</em></h1>
+    <p class="cover-volume">Volume 7 • 2026</p>
+    <p class="cover-subtitle">Encontros, experiências e saberes da nossa rede</p>
+    <p class="cover-description">Brincar, investigar, criar e cuidar. Conheça as experiências pedagógicas que fazem parte da nossa história.</p>
+    <nav class="cover-actions" aria-label="Navegue pela revista">
+      <a class="btn" href="edicao-2026.html">Acesse o índice <span>26 trabalhos</span></a>
+      <a class="btn btn-secondary" href="editorial.html">Leia o editorial</a>
+      <a class="btn btn-secondary" href="volumes-anteriores.html">Volumes anteriores</a>
+      <a class="btn btn-secondary" href="materias.html">Educação em Movimento</a>
+      <a class="btn btn-secondary cover-pdf" href="{PDF_2026}" download>Baixar revista completa em PDF</a>
+    </nav>
+    <div class="cover-institution"><img src="logo edu.png" alt="Secretaria de Educação e Prefeitura de Guaxupé" width="340" height="90"></div>
+  </div>
+  <figure class="cover-art"><img src="assets/img/capa-volume-7-2026.jpg" alt="Capa da revista Educação em Ação, Volume 7, 2026" width="1191" height="1684" fetchpriority="high"></figure>
+</section>
 </main>'''
-page('index.html','Início','26 experiências pedagógicas da rede municipal de Guaxupé: conheça os trabalhos da Educação em Ação 2026.',home)
+page('index.html','Capa','Educação em Ação, Volume 7, 2026: revista da rede municipal de Guaxupé, com editorial e 26 experiências pedagógicas.',home)
 
 catalog = f'''<main id="conteudo" class="container page-content">
-{heading('Educação em Ação • 2026', 'Experiências que fazem a educação acontecer', '26 trabalhos da rede municipal, reunidos por tema. Conheça cada experiência e leia o material original.')}<div class="edition-download"><a class="btn" href="{PDF_2026}" download>Baixar revista completa em PDF</a><a class="text-link" href="materias.html">Educação em Movimento</a></div>
+{heading('Volume 7 • 2026', 'Experiências que fazem a educação acontecer', '26 trabalhos da rede municipal, reunidos por tema. Conheça cada experiência e leia sua versão pública protegida.')}<div class="edition-download"><a class="btn" href="{PDF_2026}" download>Baixar revista completa em PDF</a><a class="text-link" href="materias.html">Educação em Movimento</a></div>
 {filters()}<section id="materias-grid" class="card-grid" aria-label="Trabalhos da edição 2026">{''.join(card(x) for x in ITEMS)}</section>
 <div id="no-results" class="empty-state" hidden><h2>Nenhum trabalho encontrado</h2><p>Tente outro nome, escola ou tema. Você também pode limpar os filtros para ver a edição completa.</p><button type="button" class="btn" data-reset-filters>Ver todos os trabalhos</button></div>
 </main>'''
-page('edicao-2026.html','Edição 2026','Explore os 26 trabalhos por tema, escola, autoria e etapa de ensino.',catalog)
+page('edicao-2026.html','Índice — Volume 7','Explore os 26 trabalhos por tema, escola, autoria e etapa de ensino.',catalog)
 
 for index,item in enumerate(ITEMS):
-    sid = drive_id(item)
+    pdf = public_pdf(item)
     previous = ITEMS[index - 1] if index else None
     following = ITEMS[index + 1] if index < len(ITEMS) - 1 else None
     nav = ''.join(f'<a class="article-nav-button" href="{x["slug"]}.html"><span>{label}</span><strong>{esc(x["titulo"])}</strong></a>' if x else '<div></div>' for x,label in [(previous,'Trabalho anterior'),(following,'Próximo trabalho')])
     main = f'''<main id="conteudo" class="container page-content article-page {theme_class(item)}">
-<nav class="breadcrumb" aria-label="Localização"><a href="../index.html">Início</a><span aria-hidden="true">/</span><a href="../edicao-2026.html">Edição 2026</a></nav>
+<nav class="breadcrumb" aria-label="Localização"><a href="../index.html">Capa</a><span aria-hidden="true">/</span><a href="../edicao-2026.html">Índice</a></nav>
 <article><header class="article-header"><a class="topic-tag" href="../edicao-2026.html?tema={esc(item['categoria'])}">{esc(item['categoria'])}</a><h1>{esc(item['titulo'])}</h1><p class="article-authors">{esc(item['autor'])}</p><p class="article-school">{esc(item['escola'])}<br><span>{esc(item['segmento'])}</span></p></header>
-<div class="article-overview"><div><h2>Sobre a experiência</h2><p class="article-summary">{esc(item['descricao'])}</p><div class="article-actions"><a class="btn" href="{item['pdf']}" target="_blank" rel="noopener">Abrir PDF original</a><a class="btn btn-secondary" href="https://drive.google.com/uc?export=download&amp;id={sid}" target="_blank" rel="noopener">Baixar PDF</a><button class="text-button" type="button" data-share>Copiar link</button></div><p class="share-status" role="status" aria-live="polite"></p><p class="source-note">Edição 2026 • Material original de autoria dos profissionais da rede. Algumas experiências registram ações desenvolvidas em 2025.</p></div><a class="article-poster" href="../{item['banner']}" target="_blank" rel="noopener" aria-label="Ampliar banner de {esc(item['titulo'])}"><img src="../{item['banner']}" alt="Banner do trabalho {esc(item['titulo'])}. O conteúdo completo está no PDF original." width="780" height="1100"><span>Ampliar o banner</span></a></div>
-<section class="pdf-section" aria-label="Leitura do material original"><details class="pdf-reader"><summary>Ler PDF nesta página</summary><div class="pdf-frame-wrap"><iframe class="pdf-embed" data-pdf-src="https://drive.google.com/file/d/{sid}/preview" title="PDF original: {esc(item['titulo'])}" loading="lazy" allow="fullscreen"></iframe></div><p>Se o leitor não abrir no seu navegador, use <a href="{item['pdf']}" target="_blank" rel="noopener">Abrir PDF original</a> ou <a href="https://drive.google.com/uc?export=download&amp;id={sid}" target="_blank" rel="noopener">Baixar PDF</a>.</p></details></section>
+<div class="article-overview"><div><h2>Sobre a experiência</h2><p class="article-summary">{esc(item['descricao'])}</p><div class="article-actions"><a class="btn" href="../{pdf}" target="_blank" rel="noopener">Abrir PDF</a><a class="btn btn-secondary" href="../{pdf}" download>Baixar PDF</a><button class="text-button" type="button" data-share>Copiar link</button></div><p class="share-status" role="status" aria-live="polite"></p><p class="source-note">Volume 7 • 2026 • Versão pública protegida, com autoria preservada. Elementos identificadores de crianças foram suprimidos quando necessário. Algumas experiências registram ações desenvolvidas em 2025.</p></div><a class="article-poster" href="../{item['banner']}" target="_blank" rel="noopener" aria-label="Ampliar banner de {esc(item['titulo'])}"><img src="../{item['banner']}" alt="Banner do trabalho {esc(item['titulo'])}. O conteúdo está no PDF público protegido." width="780" height="1100"><span>Ampliar o banner</span></a></div>
+<section class="pdf-section" aria-label="Leitura do material público protegido"><details class="pdf-reader"><summary>Ler PDF nesta página</summary><div class="pdf-frame-wrap"><iframe class="pdf-embed" data-pdf-src="../{pdf}" title="PDF: {esc(item['titulo'])}" loading="lazy" allow="fullscreen"></iframe></div><p>Se o leitor não abrir no seu navegador, use <a href="../{pdf}" target="_blank" rel="noopener">Abrir PDF</a> ou <a href="../{pdf}" download>Baixar PDF</a>.</p></details></section>
 </article><div class="article-bottom"><p>Trabalho {index+1} de {len(ITEMS)} • Ordem alfabética de autoria</p><a class="text-link" href="../edicao-2026.html">Voltar ao sumário da edição</a></div><nav class="article-sequential-nav" aria-label="Navegação entre trabalhos">{nav}</nav>
 </main>'''
-    ld = {'@context':'https://schema.org','@type':'Article','headline':item['titulo'],'author':{'@type':'Person','name':item['autor']},'description':item['descricao'],'isPartOf':{'@type':'CreativeWork','name':'Educação em Ação 2026'},'url':BASE+article_href(item)}
+    ld = {'@context':'https://schema.org','@type':'Article','headline':item['titulo'],'author':{'@type':'Person','name':item['autor']},'description':item['descricao'],'isPartOf':{'@type':'CreativeWork','name':'Educação em Ação — Volume 7 • 2026'},'url':BASE+article_href(item)}
     page(article_href(item),item['titulo'],item['descricao'],main,active='edicao-2026.html',prefix='../',extra_head='<script type="application/ld+json">'+json.dumps(ld,ensure_ascii=False).replace('</','<\\/')+'</script>')
 
 # A visual gallery of the same verified source material, without unrelated photos.
@@ -159,14 +161,15 @@ for i,item in enumerate(ITEMS):
     search = norm(' '.join(item[k] for k in ['titulo','autor','escola','segmento','categoria']))
     gallery_items.append(f'''<article class="gallery-card {theme_class(item)}" data-article data-search="{esc(search)}" data-theme-filter="{esc(item['categoria'])}" data-stage="{esc(item['etapa'])}"><button type="button" class="gallery-open" data-gallery-index="{i}" aria-label="Ampliar banner de {esc(item['titulo'])}"><img src="{item['banner']}" alt="Banner de {esc(item['titulo'])}" width="780" height="1100" loading="lazy"><span class="gallery-zoom">Ampliar</span></button><div class="gallery-caption"><span class="topic-tag">{esc(item['categoria'])}</span><h2><a href="{article_href(item)}">{esc(item['titulo'])}</a></h2><p>{esc(item['autor'])}</p></div></article>''')
 gallery_data = [{'title':x['titulo'],'author':x['autor'],'image':x['banner'],'href':article_href(x)} for x in ITEMS]
-main = f'''<main id="conteudo" class="container page-content">{heading('Acervo visual • 2026','Galeria de trabalhos','Os banners originais das 26 experiências desta edição. Amplie para observar os registros ou abra o trabalho para ler seu PDF.')}{filters(True)}<section id="galeria-grid" class="gallery-grid" aria-label="Banners da edição 2026">{''.join(gallery_items)}</section><div id="no-results" class="empty-state" hidden><h2>Nenhum banner encontrado</h2><p>Tente outra busca ou limpe os filtros.</p><button type="button" class="btn" data-reset-filters>Ver todos os banners</button></div>
+main = f'''<main id="conteudo" class="container page-content">{heading('Acervo visual • 2026','Galeria de trabalhos','Os banners públicos protegidos das 26 experiências desta edição. Amplie para observar os registros ou abra o trabalho para ler o PDF público protegido.')}{filters(True)}<section id="galeria-grid" class="gallery-grid" aria-label="Banners da edição 2026">{''.join(gallery_items)}</section><div id="no-results" class="empty-state" hidden><h2>Nenhum banner encontrado</h2><p>Tente outra busca ou limpe os filtros.</p><button type="button" class="btn" data-reset-filters>Ver todos os banners</button></div>
 <dialog id="gallery-dialog" aria-labelledby="gallery-title"><div class="gallery-dialog-top"><p id="gallery-position"></p><button id="gallery-close" class="btn btn-secondary" type="button">Fechar</button></div><div class="gallery-dialog-image"><img id="gallery-image" alt=""></div><div class="gallery-dialog-caption"><h2 id="gallery-title"></h2><p id="gallery-author"></p><a id="gallery-read" class="text-link">Ler este trabalho</a></div><div class="gallery-dialog-controls"><button id="gallery-previous" type="button" class="btn btn-secondary">Anterior</button><button id="gallery-next" type="button" class="btn btn-secondary">Próximo</button></div></dialog><script id="gallery-data" type="application/json">{safejson(gallery_data)}</script></main>'''
-page('galeria.html','Galeria','Conheça e amplie os banners originais das 26 experiências da edição 2026.',main,extra_script='<script src="js/galeria.js?v=20261201-pdf" defer></script>')
+page('galeria.html','Galeria','Conheça e amplie os banners públicos protegidos das 26 experiências da edição 2026.',main,extra_script='<script src="js/galeria.js?v=20261230-v7" defer></script>')
 (ROOT/'data/galeria.json').write_text(json.dumps(gallery_data, ensure_ascii=False, indent=2)+'\n')
 (ROOT/'data/volumes.json').write_text(json.dumps(VOLUMES, ensure_ascii=False, indent=2)+'\n')
 
 editorial = (ROOT/'content/editorial.html').read_text()
-main = f'''<main id="conteudo" class="container page-content editorial-page"><div class="editorial-layout"><aside class="editorial-aside"><p class="eyebrow">Palavra da Secretaria</p><p class="edition-display">2026</p><p>Educação em Ação<br>Guaxupé / MG</p><a class="text-link" href="edicao-2026.html">Conhecer os trabalhos</a></aside><article class="editorial-article"><header class="editorial-header"><h1>Educação que cuida, conecta e transforma</h1><p class="editorial-author">Aline Monteiro Melo Ribeiro</p><p class="editorial-role">Secretária Municipal de Educação de Guaxupé</p></header><div class="prose editorial-content">{editorial}</div><div class="editorial-signature"><strong>Aline Monteiro Melo Ribeiro</strong><span>Secretária Municipal de Educação de Guaxupé</span></div></article></div></main>'''
+privacy_note = esc((ROOT/'content/nota-protecao-dados.txt').read_text().strip()).replace('Lei nº 13.709/2018 – LGPD', '<a href="https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" target="_blank" rel="noopener">Lei nº 13.709/2018 – LGPD</a>').replace('Lei nº 8.069/1990 – ECA', '<a href="https://www.planalto.gov.br/ccivil_03/leis/l8069compilado.htm" target="_blank" rel="noopener">Lei nº 8.069/1990 – ECA</a>')
+main = f'''<main id="conteudo" class="container page-content editorial-page"><div class="editorial-layout"><aside class="editorial-aside"><p class="eyebrow">Palavra da Secretaria</p><p class="edition-display">7</p><p class="eyebrow">Volume 7 • 2026</p><p>Educação em Ação<br>Guaxupé / MG</p><a class="text-link" href="edicao-2026.html">Conhecer os trabalhos</a></aside><article class="editorial-article"><header class="editorial-header"><h1>Educação que cuida, conecta e transforma</h1><p class="editorial-author">Aline Monteiro Melo Ribeiro</p><p class="editorial-role">Secretária Municipal de Educação de Guaxupé</p></header><figure class="editorial-photo"><img src="assets/img/aline-monteiro-editorial.jpg" width="1280" height="1085" alt="Aline Monteiro Melo Ribeiro, secretária municipal de Educação, falando ao microfone."><figcaption>Aline Monteiro Melo Ribeiro · Secretária Municipal de Educação de Guaxupé</figcaption></figure><div class="prose editorial-content">{editorial}</div><div class="editorial-signature"><strong>Aline Monteiro Melo Ribeiro</strong><span>Secretária Municipal de Educação de Guaxupé</span></div><aside class="editorial-privacy-note" aria-label="Nota editorial de proteção de dados"><p>{privacy_note}</p></aside></article></div></main>'''
 page('editorial.html','Editorial','Editorial de Aline Monteiro Melo Ribeiro para a Educação em Ação 2026.',main)
 
 volume_cards = []
@@ -178,7 +181,7 @@ for item in reversed(VOLUMES):
     if pdf:
         actions += f'<a class="btn" href="{esc(pdf)}" download>Baixar PDF completo</a>'
     volume_cards.append(f'<article class="volume-card"><div class="volume-cover"><span>EDUCAÇÃO<br>EM AÇÃO</span><strong>{item["ano"]}</strong><span>{esc(item["volume"])}</span></div><div class="volume-body"><p class="eyebrow">{"Site e PDF" if item.get("pdf") else "Publicação em PDF"}</p><h2>{esc(item["volume"])} • {item["ano"]}</h2><p>{esc(item["descricao"])}</p><div class="volume-actions">{actions}</div></div></article>')
-main = f'''<main id="conteudo" class="container page-content">{heading('Memória da rede','Acervo de edições','Uma história de práticas, registros e aprendizagens. Encontre as revistas de 2022 a 2026 e as versões completas em PDF.')}<div class="archive-current"><div><span class="eyebrow">Edição 2026</span><h2>Uma revista inteira para levar com você.</h2></div><a class="btn" href="{PDF_2026}" download>Baixar a edição 2026</a></div><section class="volumes-grid" aria-label="Acervo de 2022 a 2026">{''.join(volume_cards)}</section></main>'''
+main = f'''<main id="conteudo" class="container page-content">{heading('Memória da rede','Acervo de edições','Uma história de práticas, registros e aprendizagens. Encontre as revistas de 2022 a 2026 e as versões completas em PDF.')}<div class="archive-current"><div><span class="eyebrow">Volume 7 • 2026</span><h2>Uma revista inteira para levar com você.</h2></div><a class="btn" href="{PDF_2026}" download>Baixar a edição 2026</a></div><section class="volumes-grid" aria-label="Acervo de 2022 a 2026">{''.join(volume_cards)}</section></main>'''
 page('volumes-anteriores.html','Acervo','Acesse as edições de 2022 a 2026 e baixe as revistas completas em PDF.',main)
 
 report_cards=[]
@@ -199,7 +202,7 @@ institutional = (ROOT/'content/secretaria.html').read_text()
 main = f'''<main id="conteudo" class="container page-content">{heading('Prefeitura de Guaxupé','Secretaria Municipal de Educação','Uma rede que acolhe, ensina e compartilha saberes.')}<div class="institutional-layout"><article class="prose institutional-content">{institutional}</article><aside class="institutional-aside"><img class="aside-logo" src="logo edu.png" alt="Secretaria de Educação e Prefeitura de Guaxupé" width="340" height="90"><h2>Educação em Ação</h2><p>A revista reúne experiências dos profissionais da rede municipal e dá visibilidade aos percursos de aprendizagem construídos nas escolas.</p><a class="btn" href="edicao-2026.html">Conhecer os trabalhos</a><a class="text-link" href="{OFFICIAL}" target="_blank" rel="noopener">Secretaria no portal da Prefeitura</a><a class="text-link" href="contato.html">Canais de atendimento</a></aside></div></main>'''
 page('secretaria.html','Secretaria','Conheça a Secretaria Municipal de Educação de Guaxupé e sua atuação na rede municipal.',main)
 
-main = f'''<main id="conteudo" class="container page-content">{heading('Vamos conversar','Contato e créditos','Canais institucionais para informações sobre a revista e as experiências da rede municipal.')}<div class="contact-layout"><section class="contact-card"><h2>Secretaria Municipal de Educação</h2><dl class="contact-details"><div><dt>E-mail institucional</dt><dd><a href="mailto:alinemonteiro@guaxupe.mg.gov.br">alinemonteiro@guaxupe.mg.gov.br</a></dd></div><div><dt>Telefone</dt><dd><a href="tel:+553535591003">(35) 3559-1003</a></dd></div><div><dt>Endereço</dt><dd>Avenida Felipe Elias Zeitune, 300 – Centro<br>Guaxupé – MG</dd></div><div><dt>Atendimento</dt><dd>Segunda a sexta-feira, das 9h às 15h</dd></div></dl><a class="btn" href="mailto:alinemonteiro@guaxupe.mg.gov.br?subject=Revista%20Educa%C3%A7%C3%A3o%20em%20A%C3%A7%C3%A3o%202026">Escrever para a Secretaria</a><p class="source-note">Canais conferidos no <a href="{OFFICIAL}" target="_blank" rel="noopener">portal oficial da Prefeitura</a> em 1º de dezembro de 2026.</p></section><section class="credits-card"><p class="eyebrow">Expediente • Edição 2026</p><h2>Uma publicação feita em rede</h2><dl class="contact-details"><div><dt>Realização</dt><dd>Prefeitura de Guaxupé<br>Secretaria Municipal de Educação</dd></div><div><dt>Editorial</dt><dd>Aline Monteiro Melo Ribeiro<br>Secretária Municipal de Educação</dd></div><div><dt>Autoria dos trabalhos</dt><dd>Profissionais da rede municipal, identificados em cada publicação.</dd></div><div><dt>Acervo desta edição</dt><dd>26 trabalhos com resumo de apresentação, banner e acesso ao PDF original.</dd></div></dl><p>Os textos e registros dos trabalhos são de responsabilidade de seus autores. Ao compartilhar uma experiência, preserve a identificação de autoria e da escola.</p></section></div></main>'''
+main = f'''<main id="conteudo" class="container page-content">{heading('Vamos conversar','Contato e créditos','Canais institucionais para informações sobre a revista e as experiências da rede municipal.')}<div class="contact-layout"><section class="contact-card"><h2>Secretaria Municipal de Educação</h2><dl class="contact-details"><div><dt>E-mail institucional</dt><dd><a href="mailto:alinemonteiro@guaxupe.mg.gov.br">alinemonteiro@guaxupe.mg.gov.br</a></dd></div><div><dt>Telefone</dt><dd><a href="tel:+553535591003">(35) 3559-1003</a></dd></div><div><dt>Endereço</dt><dd>Avenida Felipe Elias Zeitune, 300 – Centro<br>Guaxupé – MG</dd></div><div><dt>Atendimento</dt><dd>Segunda a sexta-feira, das 9h às 15h</dd></div></dl><a class="btn" href="mailto:alinemonteiro@guaxupe.mg.gov.br?subject=Revista%20Educa%C3%A7%C3%A3o%20em%20A%C3%A7%C3%A3o%202026">Escrever para a Secretaria</a><p class="source-note">Canais conferidos no <a href="{OFFICIAL}" target="_blank" rel="noopener">portal oficial da Prefeitura</a> em 1º de dezembro de 2026.</p></section><section class="credits-card"><p class="eyebrow">Expediente • Volume 7 • 2026</p><h2>Uma publicação feita em rede</h2><dl class="contact-details"><div><dt>Realização</dt><dd>Prefeitura de Guaxupé<br>Secretaria Municipal de Educação</dd></div><div><dt>Editorial</dt><dd>Aline Monteiro Melo Ribeiro<br>Secretária Municipal de Educação</dd></div><div><dt>Autoria dos trabalhos</dt><dd>Profissionais da rede municipal, identificados em cada publicação.</dd></div><div><dt>Acervo desta edição</dt><dd>26 trabalhos com resumo de apresentação, banner e acesso ao PDF público protegido.</dd></div></dl><p>Os textos e registros dos trabalhos são de responsabilidade de seus autores. Ao compartilhar uma experiência, preserve a identificação de autoria e da escola.</p></section></div></main>'''
 page('contato.html','Contato e créditos','Entre em contato com a Secretaria Municipal de Educação de Guaxupé e conheça os créditos da revista.',main)
 
 (ROOT/'assets/favicon.svg').write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0b4f9f"/><path d="M13 17h15l4 4 4-4h15v30H36l-4 4-4-4H13z" fill="white"/><path d="M32 24v21" stroke="#2f8c57" stroke-width="3"/></svg>\n')
