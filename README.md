@@ -42,7 +42,7 @@ A seção [Educação em Movimento](materias.html) aparece no menu **Matérias**
 - Revista completa 2026: [baixar PDF](downloads/Revista_Educacao_em_Acao_2026.pdf).
 - Revista completa 2025: [baixar PDF](https://samueleducacao.github.io/revista-educacao-em-acao-2025/pdfs/Revista_Educacao_em_Acao_2025.pdf).
 
-Os PDFs são versões consolidadas em 1º de dezembro de 2026. Novas matérias só passam a compor o PDF depois de regenerá-lo e publicar o arquivo atualizado.
+Os PDFs foram revisados em 30 de dezembro de 2026. Novas matérias só passam a compor o PDF depois de regenerá-lo e publicar o arquivo atualizado.
 
 ### Regenerar as revistas
 
